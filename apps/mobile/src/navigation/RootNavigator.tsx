@@ -2,7 +2,8 @@
  * Route table. The app opens on the game (`Game`); everything else — the
  * boilerplate's Todos / Settings tabs — sits one level down in `Main`, reached
  * from the gear button on the game's scoreboard and left with the header's
- * back button. The design-system gallery is registered in DEV builds only.
+ * back button. Todos needs the server, so offline builds (the default, see
+ * env.online) leave it out and show Settings alone, without a tab bar. The design-system gallery is registered in DEV builds only.
  */
 import { Ionicons } from '@expo/vector-icons';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
@@ -27,27 +28,29 @@ function MainTabs() {
 
   return (
     <Tab.Navigator
+      initialRouteName={env.online ? 'TodosTab' : 'SettingsTab'}
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: tokens.colors.primary,
         tabBarInactiveTintColor: tokens.colors.textMuted,
-        tabBarStyle: {
-          backgroundColor: tokens.colors.surface,
-          borderTopColor: tokens.colors.border,
-        },
+        tabBarStyle: env.online
+          ? { backgroundColor: tokens.colors.surface, borderTopColor: tokens.colors.border }
+          : { display: 'none' },
       }}
     >
-      <Tab.Screen
-        name="TodosTab"
-        component={TodosScreen}
-        options={{
-          title: t('tab.todos'),
-          tabBarButtonTestID: TESTID.tabs.todos,
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="checkbox-outline" color={color} size={size} />
-          ),
-        }}
-      />
+      {env.online ? (
+        <Tab.Screen
+          name="TodosTab"
+          component={TodosScreen}
+          options={{
+            title: t('tab.todos'),
+            tabBarButtonTestID: TESTID.tabs.todos,
+            tabBarIcon: ({ color, size }) => (
+              <Ionicons name="checkbox-outline" color={color} size={size} />
+            ),
+          }}
+        />
+      ) : null}
       <Tab.Screen
         name="SettingsTab"
         component={SettingsScreen}

@@ -81,6 +81,14 @@ const PROFILES: Record<AppEnv, Profile> = {
   },
 };
 
+/**
+ * OFFLINE BY DEFAULT. The game needs no server, so unless a build opts in with
+ * APP_ONLINE=true the app makes no network calls at all: no OTA update check,
+ * no remote config, no version policy, no server-backed screens. Opting in
+ * brings back everything the boilerplate does online (see docs/game.md).
+ */
+const ONLINE = processEnv.APP_ONLINE === 'true';
+
 const profile = PROFILES[APP_ENV];
 const bundleId = `com.example.mobileboilerplate${profile.bundleIdSuffix}`;
 const apiBaseUrl = processEnv.EXPO_PUBLIC_API_URL ?? profile.apiBaseUrl;
@@ -104,13 +112,17 @@ const baseConfig = ({ config }: ConfigContext): ExpoConfig => ({
     // the splash from the top-level `splash` field into this plugin.
     splashScreen({ backgroundColor: '#4F46E5', resizeMode: 'contain' }),
   ],
-  updates: {
-    // OTA update endpoint. EAS Update by default; the app-side consumption
-    // is abstracted behind src/version/updates.ts, so a self-hosted expo-updates
-    // server only needs this URL swapped.
-    url: processEnv.EAS_UPDATE_URL ?? 'https://u.expo.dev/00000000-0000-0000-0000-000000000000',
-    fallbackToCacheTimeout: 0, // never block launch waiting for an update
-  },
+  // Offline builds never look for OTA updates (expo-updates would otherwise
+  // reach its server on every launch); the embedded bundle is the app.
+  updates: ONLINE
+    ? {
+        // OTA update endpoint. EAS Update by default; the app-side consumption
+        // is abstracted behind src/version/updates.ts, so a self-hosted
+        // expo-updates server only needs this URL swapped.
+        url: processEnv.EAS_UPDATE_URL ?? 'https://u.expo.dev/00000000-0000-0000-0000-000000000000',
+        fallbackToCacheTimeout: 0, // never block launch waiting for an update
+      }
+    : { enabled: false },
   ios: {
     bundleIdentifier: bundleId,
     buildNumber: '1', // managed per release by EAS (`autoIncrement`), not by hand
@@ -133,6 +145,7 @@ const baseConfig = ({ config }: ConfigContext): ExpoConfig => ({
   },
   extra: {
     appEnv: APP_ENV,
+    online: ONLINE,
     // Omitted (not null) when unset: since SDK 58 the manifest turns a null
     // `extra` value into `{}`, which the app would take for a URL.
     ...(apiBaseUrl ? { apiBaseUrl } : {}),
@@ -152,15 +165,18 @@ const baseConfig = ({ config }: ConfigContext): ExpoConfig => ({
  * the native projects at prebuild.
  */
 export default (context: ConfigContext): ExpoConfig =>
-  withVoiceAssistants(baseConfig(context), {
-    linkOrigin: `https://${LINK_HOST}`,
-    scheme: profile.scheme,
-    // Public, like everything else in the bundle. The voice TOKEN is NOT here —
-    // it lives in the keychain access group below.
-    apiBaseUrl: apiBaseUrl ?? '',
-    // Must also be registered on the App ID in the Apple developer portal.
-    keychainAccessGroup: `$(AppIdentifierPrefix)${bundleId}.voice`,
-    // Locales with a generated AppShortcuts.<locale>.strings — keep in sync
-    // with SUPPORTED_LOCALES in @shared/i18n (minus the default locale).
-    localizedPhrases: ['ko'],
-  });
+  // Voice commands drive the server-backed todos, so offline builds leave them out.
+  ONLINE ? withVoiceAssistants(baseConfig(context), voiceOptions) : baseConfig(context);
+
+const voiceOptions = {
+  linkOrigin: `https://${LINK_HOST}`,
+  scheme: profile.scheme,
+  // Public, like everything else in the bundle. The voice TOKEN is NOT here —
+  // it lives in the keychain access group below.
+  apiBaseUrl: apiBaseUrl ?? '',
+  // Must also be registered on the App ID in the Apple developer portal.
+  keychainAccessGroup: `$(AppIdentifierPrefix)${bundleId}.voice`,
+  // Locales with a generated AppShortcuts.<locale>.strings — keep in sync
+  // with SUPPORTED_LOCALES in @shared/i18n (minus the default locale).
+  localizedPhrases: ['ko'],
+};

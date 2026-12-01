@@ -1,4 +1,6 @@
 # Core flow: boot (past the ad slot) → create a todo → toggle → delete.
+# Needs an ONLINE build (APP_ONLINE=true) and the local server: offline builds,
+# the default, have no todos screen.
 # Run with: maestro test apps/mobile/e2e/boot-and-create-todo.yaml
 # (dev build installed on the device/emulator, local server running —
 #  see docs/ui-automation.md)

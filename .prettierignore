@@ -9,3 +9,5 @@ apps/mobile/ios/
 # the XML is generated — reformatting it would break `bun run voice:check`.
 apps/mobile/native/
 capsule/
+/storage/
+/.sftp/

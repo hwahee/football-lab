@@ -84,6 +84,7 @@ export const en = {
   'settings.appVersion': 'App version',
   'settings.environment': 'Environment',
   'settings.checkUpdate': 'Check for updates',
+  'settings.offline': 'offline — no network needed',
   'settings.upToDate': 'You are on the latest version.',
 
   'palette.recent': 'Recently used',

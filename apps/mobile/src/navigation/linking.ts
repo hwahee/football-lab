@@ -23,6 +23,7 @@
 import * as Linking from 'expo-linking';
 import type { LinkingOptions } from '@react-navigation/native';
 
+import { env } from '../config/env';
 import type { RootStackParamList } from './types';
 
 export const linking: LinkingOptions<RootStackParamList> = {
@@ -35,7 +36,8 @@ export const linking: LinkingOptions<RootStackParamList> = {
       Game: 'game',
       Main: {
         screens: {
-          TodosTab: 'todos',
+          // Offline builds have no todos screen to land on.
+          ...(env.online ? { TodosTab: 'todos' } : {}),
           SettingsTab: 'settings',
         },
       },

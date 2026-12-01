@@ -8,8 +8,8 @@
  * construct services themselves.
  *
  * The container also owns driver selection (postgres vs memory persistence,
- * memory vs redis pub/sub, dry-run vs expo push), so swapping infrastructure
- * is invisible to services and routes.
+ * memory vs redis pub/sub, dry-run vs expo push, local vs S3 vs Google Drive file
+ * storage), so swapping infrastructure is invisible to services and routes.
  */
 import { VOICE_SCOPES } from '@shared/voice/catalog';
 
@@ -27,6 +27,7 @@ import {
   createMemoryPushTokenRepository,
   createMemoryChatMessageRepository,
   createMemoryChatRoomRepository,
+  createMemoryFileRepository,
   createMemoryTodoRepository,
   createMemoryUnitOfWork,
   createMemoryVersionPolicyRepository,
@@ -38,6 +39,7 @@ import {
   createPostgresPushTokenRepository,
   createPostgresChatMessageRepository,
   createPostgresChatRoomRepository,
+  createPostgresFileRepository,
   createPostgresTodoRepository,
   createPostgresVersionPolicyRepository,
 } from './repositories/postgres';
@@ -47,6 +49,7 @@ import type {
   PushTokenRepository,
   ChatMessageRepository,
   ChatRoomRepository,
+  FileRepository,
   TodoRepository,
   UnitOfWork,
   VersionPolicyRepository,
@@ -54,7 +57,9 @@ import type {
 import { AppConfigService } from './services/app-config-service';
 import { PushTokenService } from './services/push-token-service';
 import { ChatService } from './services/chat-service';
+import { FileService } from './services/file-service';
 import { TodoService } from './services/todo-service';
+import { createBlobStore, type BlobStore } from './storage';
 import { VersionPolicyService } from './services/version-policy-service';
 import { VoiceService } from './services/voice-service';
 import {
@@ -78,6 +83,8 @@ export interface Container {
   chatService(): ChatService;
   /** This process's chat sockets — one per process, like everything here. */
   chatGateway(): ChatGateway;
+  /** Uploads: bytes in the blob store (STORAGE_DRIVER), the rest in the database. */
+  fileService(): FileService;
   pubsub(): PubSub;
   /** Health probe: is the persistence layer reachable? */
   dbPing(): Promise<boolean>;
@@ -107,6 +114,7 @@ export interface ContainerOverrides {
   /** Stand in for real voice auth (per-user tokens, OAuth account linking). */
   voiceTokenVerifier?: VoiceTokenVerifier;
   presence?: PresenceStore;
+  blobs?: BlobStore;
 }
 
 export function createContainer(
@@ -158,6 +166,11 @@ export function createContainer(
     config.dbDriver === 'postgres'
       ? createPostgresChatMessageRepository(postgres())
       : createMemoryChatMessageRepository(memoryStore()),
+  );
+  const fileRepository = lazy<FileRepository>(() =>
+    config.dbDriver === 'postgres'
+      ? createPostgresFileRepository(postgres())
+      : createMemoryFileRepository(memoryStore()),
   );
   const unitOfWork = lazy<UnitOfWork>(() =>
     config.dbDriver === 'postgres'
@@ -235,6 +248,16 @@ export function createContainer(
       }),
   );
 
+  const fileService = lazy(
+    () =>
+      new FileService({
+        files: fileRepository(),
+        blobs: overrides.blobs ?? createBlobStore(config),
+        config,
+        log,
+      }),
+  );
+
   return {
     config,
     log,
@@ -247,6 +270,7 @@ export function createContainer(
     oidcClient,
     chatService,
     chatGateway,
+    fileService,
     pubsub,
     async dbPing() {
       if (config.dbDriver === 'memory') return true;

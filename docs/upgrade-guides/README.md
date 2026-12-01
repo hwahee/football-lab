@@ -27,3 +27,4 @@
 | [2026-10 모바일 동기화 — 오버레이 · 인증 · 채팅](2026-10-mobile-upstream-sync.md)     | boilerplate-mobile #6~#10: 마이그레이션 번호(`1001_mobile`), 앱 오버레이, 앱과 인증     |
 | [2026-11 스킨 이름 변경](2026-11-skin-rename.md)                                      | #28 스킨 `a`/`b` → `standard`/`contrast`, contrast를 standard 모양으로                  |
 | [2026-11 앱 스킨 이름 변경](2026-11-mobile-skin-rename.md)                            | boilerplate-mobile: 앱 스킨 `a`/`b` → `standard`/`contrast`, 설정 testID, contrast 치수 |
+| [2026-11 파일 업로드 · 저장소 · CDN](2026-11-file-storage.md)                         | #30 파일 업로드 API, 저장소 드라이버(local/s3/gdrive), `files` 테이블, CDN 주소         |

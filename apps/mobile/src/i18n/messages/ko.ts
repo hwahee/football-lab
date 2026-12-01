@@ -73,6 +73,7 @@ export const ko: Record<MessageKey, string> = {
   'settings.appVersion': '앱 버전',
   'settings.environment': '환경',
   'settings.checkUpdate': '업데이트 확인',
+  'settings.offline': '오프라인 — 네트워크 불필요',
   'settings.upToDate': '최신 버전을 사용하고 있어요.',
 
   'palette.recent': '최근 사용',

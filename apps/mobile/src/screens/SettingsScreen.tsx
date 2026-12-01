@@ -153,17 +153,21 @@ export function SettingsScreen() {
             {t('settings.appVersion')}: {env.appVersion}
           </AppText>
           <AppText variant="caption" muted>
-            {t('settings.environment')}: {env.appEnv} ({env.apiBaseUrl})
+            {t('settings.environment')}: {env.appEnv} (
+            {env.online ? env.apiBaseUrl : t('settings.offline')})
           </AppText>
-          <Button
-            testID={TESTID.settings.checkUpdate}
-            label={
-              updateResult === 'up-to-date' ? t('settings.upToDate') : t('settings.checkUpdate')
-            }
-            variant="secondary"
-            loading={updateResult === 'checking'}
-            onPress={() => void checkUpdate()}
-          />
+          {/* Offline builds have no update server to ask; updates come from the store. */}
+          {env.online ? (
+            <Button
+              testID={TESTID.settings.checkUpdate}
+              label={
+                updateResult === 'up-to-date' ? t('settings.upToDate') : t('settings.checkUpdate')
+              }
+              variant="secondary"
+              loading={updateResult === 'checking'}
+              onPress={() => void checkUpdate()}
+            />
+          ) : null}
         </Card>
 
         {env.isDev ? (
