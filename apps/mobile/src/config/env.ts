@@ -23,6 +23,8 @@ export type AppEnv = 'development' | 'staging' | 'production';
 
 interface Extra {
   appEnv?: AppEnv;
+  /** Set by app.config.ts from APP_ONLINE; absent means offline. */
+  online?: boolean;
   apiBaseUrl?: string | null;
 }
 
@@ -47,6 +49,12 @@ const apiBaseUrl =
 
 export const env = {
   appEnv: extra.appEnv ?? 'development',
+  /**
+   * False (the default): the app never touches the network. Every module
+   * that would — boot checks, remote config, the server-backed screens —
+   * stands down on this one flag.
+   */
+  online: extra.online === true,
   apiBaseUrl,
   /** ws(s):// twin of the API base URL, for the remote-config push socket. */
   wsUrl: `${apiBaseUrl.replace(/^http/, 'ws')}/ws`,

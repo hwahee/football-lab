@@ -48,6 +48,9 @@ export function ConfigProvider({ children }: PropsWithChildren) {
   );
 
   useEffect(() => {
+    // Offline: the built-in defaults are the config — nothing to fetch, no
+    // socket, and no cache from an earlier online install to second-guess them.
+    if (!env.online) return;
     void store.init();
     store.start();
     return () => store.stop();
@@ -62,8 +65,10 @@ export function ConfigProvider({ children }: PropsWithChildren) {
     <ConfigContext.Provider
       value={{
         ...state,
-        refresh: () => store.refresh(),
-        notifyForeground: () => store.notifyForeground(),
+        refresh: () => (env.online ? store.refresh() : Promise.resolve()),
+        notifyForeground: () => {
+          if (env.online) store.notifyForeground();
+        },
       }}
     >
       {children}

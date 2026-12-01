@@ -16,8 +16,10 @@ import * as Linking from 'expo-linking';
 
 import { handleVoiceUrl } from './handlers';
 
-export function useVoiceLinks(): void {
+/** `enabled: false` (offline builds, which have no voice commands) listens to nothing. */
+export function useVoiceLinks(enabled = true): void {
   useEffect(() => {
+    if (!enabled) return;
     let active = true;
 
     void Linking.getInitialURL().then((url) => {
@@ -32,5 +34,5 @@ export function useVoiceLinks(): void {
       active = false;
       subscription.remove();
     };
-  }, []);
+  }, [enabled]);
 }

@@ -23,6 +23,7 @@ import type { UpgradeRequiredDetails } from '@shared/api/errors';
 import { ApiProvider, useApi } from './api/ApiProvider';
 import { ConfigProvider, useConfig } from './config/ConfigProvider';
 import { BootScreen } from './boot/BootScreen';
+import { env } from './config/env';
 import { useBootSequence } from './boot/useBootSequence';
 import { useAppForeground } from './lifecycle/useAppForeground';
 import { LocaleProvider } from './i18n/LocaleProvider';
@@ -57,7 +58,7 @@ function AppShell({ forced426 }: { forced426: ForcedUpdate | null }) {
   // Registered here rather than beside the NavigationContainer so the launch
   // URL is captured even while a gate (boot/maintenance/force-update) is on
   // screen; commands queue until the navigator is ready.
-  useVoiceLinks();
+  useVoiceLinks(env.online);
 
   const [forcedByPolicy, setForcedByPolicy] = useState<ForcedUpdate | null>(null);
   const [promptDismissed, setPromptDismissed] = useState(false);
@@ -66,6 +67,7 @@ function AppShell({ forced426 }: { forced426: ForcedUpdate | null }) {
   // refresh remote config (+ reconnect its socket). Stale queries refetch on
   // their own (TanStack refetches active stale queries on app focus events).
   useAppForeground(() => {
+    if (!env.online) return;
     notifyForeground();
     void evaluateUpdatePolicy(api).then((decision) => {
       if (decision.kind === 'force') {

@@ -15,6 +15,7 @@ import type { AdProvider } from '../ads/types';
 import { getAnalytics } from '../analytics';
 import { getAuthToken } from '../storage/secure-store';
 import { evaluateUpdatePolicy } from '../version/policy';
+import { env } from '../config/env';
 import type { RemoteConfigState } from '../config/remote-config';
 import { bootReducer, INITIAL_BOOT_STATE, type BootEvent, type BootState } from './machine';
 
@@ -55,6 +56,15 @@ export function useBootSequence({
   const runIdRef = useRef(0);
   useEffect(() => {
     if (state.phase !== 'loading') return;
+    if (!env.online) {
+      // Nothing to wait for: no config to fetch, no version to check.
+      dispatch({
+        type: 'BOOT_DATA_LOADED',
+        config: configRef.current.config,
+        decision: { kind: 'up-to-date' },
+      });
+      return;
+    }
     const runId = ++runIdRef.current;
     let finished = false;
 
