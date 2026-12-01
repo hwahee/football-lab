@@ -38,6 +38,11 @@ jobs:
       - name: TypeScript (mobile app)
         run: bun run typecheck:mobile
 
+      # Generated Siri/Bixby/Assistant files match src/shared/voice/catalog.ts.
+      # Part of `bun run check`; with no pre-push gate, CI is where it runs.
+      - name: Voice artifacts up to date
+        run: bun run voice:check
+
       - name: Knip (unused files/exports/dependencies)
         run: bun run knip
 

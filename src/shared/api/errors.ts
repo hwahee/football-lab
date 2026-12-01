@@ -19,7 +19,11 @@ export type ApiErrorCode =
    * members-only route, or a missing/invalid admin token.
    */
   | 'UNAUTHORIZED'
+  /** 403 — signed in, but not allowed to do this (e.g. deleting someone else's file). */
+  | 'FORBIDDEN'
   | 'NOT_FOUND'
+  /** 413 — the upload is larger than the server accepts; `details.maxBytes` says how large. */
+  | 'PAYLOAD_TOO_LARGE'
   /** Browser build ≠ server build during a rolling deploy — HTTP 409. */
   | 'VERSION_MISMATCH'
   /** The calling app version is below `minSupportedVersion` — HTTP 426. */
