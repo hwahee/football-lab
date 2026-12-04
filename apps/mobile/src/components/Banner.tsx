@@ -13,9 +13,11 @@ export interface BannerProps {
   testID?: string;
   /** Optional tap action (e.g. open the notice URL). */
   onPress?: () => void;
+  /** What tapping does, for screen readers (only with `onPress`). */
+  accessibilityHint?: string;
 }
 
-export function Banner({ text, tone = 'info', testID, onPress }: BannerProps) {
+export function Banner({ text, tone = 'info', testID, onPress, accessibilityHint }: BannerProps) {
   const { tokens } = useTheme();
   const { colors } = tokens;
   const toneColor = { info: colors.primary, warning: colors.warning, danger: colors.danger }[tone];
@@ -46,6 +48,7 @@ export function Banner({ text, tone = 'info', testID, onPress }: BannerProps) {
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={text}
+      accessibilityHint={accessibilityHint}
     >
       {content}
     </Pressable>

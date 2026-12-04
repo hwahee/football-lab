@@ -2,12 +2,12 @@
  * Todos — the demo screen exercising every data convention:
  *   - useInfiniteQuery + cursor pagination (scroll to load more)
  *   - all four data states: loading / error(+retry) / empty / data
- *   - optimistic toggle & delete, invalidating create
+ *   - optimistic toggle & delete, invalidating create; a failed write says why
  *   - remote-config consumption (notice banner, feature flag)
  *   - UTC→device-timezone conversion at the display boundary
  *
- * Minimal state: the ONLY local state is the composer input and the status
- * filter; everything else derives from server cache, remote config, and —
+ * Minimal state: the ONLY local state is the composer input, the status
+ * filter and why the last write failed; everything else derives from server cache, remote config, and —
  * for the search term — the route params (`?q=`, set by the `todos.search`
  * voice intent; see src/voice).
  */
@@ -24,7 +24,14 @@ import {
 import type { Todo, TodoStatus } from '@shared/domain/todo';
 import { formatUtcInTimeZone } from '@shared/time';
 
-import { useCreateTodo, useDeleteTodo, useTodosInfinite, useUpdateTodo } from '../api/queries';
+import { errorMessageKey } from '../api/error-message';
+import {
+  useCaller,
+  useCreateTodo,
+  useDeleteTodo,
+  useTodosInfinite,
+  useUpdateTodo,
+} from '../api/queries';
 import { AppText } from '../components/AppText';
 import { Badge } from '../components/Badge';
 import { Banner } from '../components/Banner';
@@ -37,8 +44,9 @@ import { Spinner } from '../components/Spinner';
 import { TextField } from '../components/TextField';
 import { useConfig } from '../config/ConfigProvider';
 import { useLocale } from '../i18n/LocaleProvider';
+import type { MessageKey } from '../i18n/translate';
 import { OfflineBanner } from '../offline/OfflineBanner';
-import type { MainTabParamList } from '../navigation/types';
+import type { MainTabParamList, RootStackParamList } from '../navigation/types';
 import { touchSlop } from '../theme/skin';
 import { useTheme } from '../theme/ThemeProvider';
 import { TESTID } from '../testing/testids';
@@ -50,10 +58,15 @@ export function TodosScreen() {
   const { t, locale } = useLocale();
   const { config } = useConfig();
   const navigation = useNavigation<NavigationProp<MainTabParamList, 'TodosTab'>>();
+  const rootNavigation = useNavigation<NavigationProp<RootStackParamList>>();
   const route = useRoute<RouteProp<MainTabParamList, 'TodosTab'>>();
 
   const [title, setTitle] = useState('');
   const [filter, setFilter] = useState<StatusFilter>('all');
+  // Why the last write failed (create/toggle/delete), until the next write or
+  // a tap dismisses it. The optimistic change is already rolled back by then.
+  const [writeError, setWriteError] = useState<MessageKey | null>(null);
+  const onWriteError = (error: unknown) => setWriteError(errorMessageKey(error));
 
   // Route param, not local state: a voice search re-navigates with a new `q`,
   // and that is what re-renders the list.
@@ -63,6 +76,10 @@ export function TodosScreen() {
     status: filter === 'all' ? undefined : filter,
     q: search || undefined,
   });
+  // A todo outlives the visit, so only members write (guests read) — the
+  // server enforces this; the screen just doesn't offer what would be refused.
+  const caller = useCaller();
+  const canWrite = caller === 'member' || caller === 'anyone';
   const createTodo = useCreateTodo();
   const updateTodo = useUpdateTodo();
   const deleteTodo = useDeleteTodo();
@@ -73,8 +90,20 @@ export function TodosScreen() {
   const submit = () => {
     const trimmed = title.trim();
     if (!trimmed) return;
-    createTodo.mutate(trimmed);
-    setTitle('');
+    setWriteError(null);
+    // The title stays in the field until the server has it: a failed save
+    // must not throw away what was typed.
+    createTodo.mutate(trimmed, { onSuccess: () => setTitle(''), onError: onWriteError });
+  };
+
+  const toggle = (id: string, status: TodoStatus) => {
+    setWriteError(null);
+    updateTodo.mutate({ id, patch: { status } }, { onError: onWriteError });
+  };
+
+  const remove = (id: string) => {
+    setWriteError(null);
+    deleteTodo.mutate(id, { onError: onWriteError });
   };
 
   const renderItem = ({ item }: { item: Todo }) => {
@@ -96,9 +125,10 @@ export function TodosScreen() {
       >
         <Pressable
           testID={TESTID.todos.itemToggle(item.id)}
-          onPress={() => updateTodo.mutate({ id: item.id, patch: { status: nextStatus } })}
+          onPress={() => toggle(item.id, nextStatus)}
+          disabled={!canWrite}
           accessibilityRole="checkbox"
-          accessibilityState={{ checked: done }}
+          accessibilityState={{ checked: done, disabled: !canWrite }}
           accessibilityLabel={t('todos.toggleStatus', {
             title: item.title,
             status: t(done ? 'todos.status.open' : 'todos.status.done'),
@@ -138,21 +168,27 @@ export function TodosScreen() {
           label={t(done ? 'todos.status.done' : 'todos.status.open')}
           tone={done ? 'success' : 'neutral'}
         />
-        <Pressable
-          testID={TESTID.todos.itemDelete(item.id)}
-          onPress={() => deleteTodo.mutate(item.id)}
-          accessibilityRole="button"
-          accessibilityLabel={t('todos.deleteTodo', { title: item.title })}
-          hitSlop={tokens.spacing.sm}
-          style={{
-            minWidth: tokens.minTouchTarget,
-            minHeight: tokens.minTouchTarget,
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <Ionicons name="trash-outline" size={tokens.type.heading} color={tokens.colors.danger} />
-        </Pressable>
+        {canWrite ? (
+          <Pressable
+            testID={TESTID.todos.itemDelete(item.id)}
+            onPress={() => remove(item.id)}
+            accessibilityRole="button"
+            accessibilityLabel={t('todos.deleteTodo', { title: item.title })}
+            hitSlop={tokens.spacing.sm}
+            style={{
+              minWidth: tokens.minTouchTarget,
+              minHeight: tokens.minTouchTarget,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Ionicons
+              name="trash-outline"
+              size={tokens.type.heading}
+              color={tokens.colors.danger}
+            />
+          </Pressable>
+        ) : null}
       </View>
     );
   };
@@ -176,28 +212,49 @@ export function TodosScreen() {
 
         <AppText variant="title">{t('todos.title')}</AppText>
 
-        <View style={{ flexDirection: 'row', gap: tokens.spacing.sm, alignItems: 'flex-start' }}>
-          <View style={{ flex: 1 }}>
-            <TextField
-              testID={TESTID.todos.createInput}
-              value={title}
-              onChangeText={setTitle}
-              placeholder={t('todos.createPlaceholder')}
-              label={t('todos.createLabel')}
-              onSubmitEditing={submit}
-              returnKeyType="done"
-            />
+        {caller === 'guest' ? (
+          <Banner
+            testID={TESTID.todos.guestHint}
+            text={t('todos.guestHint')}
+            onPress={() => rootNavigation.navigate('SignIn')}
+            accessibilityHint={t('auth.signIn')}
+          />
+        ) : null}
+
+        {canWrite ? (
+          <View style={{ flexDirection: 'row', gap: tokens.spacing.sm, alignItems: 'flex-start' }}>
+            <View style={{ flex: 1 }}>
+              <TextField
+                testID={TESTID.todos.createInput}
+                value={title}
+                onChangeText={setTitle}
+                placeholder={t('todos.createPlaceholder')}
+                label={t('todos.createLabel')}
+                onSubmitEditing={submit}
+                returnKeyType="done"
+              />
+            </View>
+            <View style={{ paddingTop: tokens.type.caption + tokens.spacing.sm }}>
+              <Button
+                testID={TESTID.todos.createSubmit}
+                label={t('common.add')}
+                onPress={submit}
+                loading={createTodo.isPending}
+                accessibilityHint={t('todos.createSubmit')}
+              />
+            </View>
           </View>
-          <View style={{ paddingTop: tokens.type.caption + tokens.spacing.sm }}>
-            <Button
-              testID={TESTID.todos.createSubmit}
-              label={t('common.add')}
-              onPress={submit}
-              loading={createTodo.isPending}
-              accessibilityHint={t('todos.createSubmit')}
-            />
-          </View>
-        </View>
+        ) : null}
+
+        {writeError ? (
+          <Banner
+            testID={TESTID.todos.writeError}
+            tone="danger"
+            text={t('todos.writeFailed', { reason: t(writeError) })}
+            onPress={() => setWriteError(null)}
+            accessibilityHint={t('common.tapToDismiss')}
+          />
+        ) : null}
 
         {/* Status filter — radio-style segmented control. */}
         <View

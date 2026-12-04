@@ -26,4 +26,10 @@ export type RootStackParamList = {
   Main: NavigatorScreenParams<MainTabParamList>;
   /** Design-system gallery — registered in dev builds only. */
   DesignSystem: undefined;
+  /**
+   * Why and how to sign in (a modal over the tabs). Not a deep link on
+   * purpose: `…://sign-in` is where the member server's page sends the app
+   * back to (src/auth), not a screen address.
+   */
+  SignIn: undefined;
 };

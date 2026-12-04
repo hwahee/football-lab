@@ -1,5 +1,5 @@
 /**
- * Settings — language (device/EN/KO), theme (system/light/dark), design
+ * Settings — account (sign in/out), language (device/EN/KO), theme (system/light/dark), design
  * variant (standard/contrast/office/kids), OTA update check, and the dev-only design-system gallery.
  * Every preference is persisted through the kv-store facade.
  */
@@ -8,6 +8,8 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
+import { useMe } from '../api/queries';
+import { useSignOut } from '../auth/hooks';
 import { AppText } from '../components/AppText';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
@@ -20,6 +22,48 @@ import { DESIGN_VARIANTS, type DesignVariant } from '../theme/tokens';
 import { Screen } from '../components/Screen';
 import { TESTID } from '../testing/testids';
 import { getUpdateChannel } from '../version/updates';
+
+/**
+ * Who is signed in, and the way in or out. Nothing while that is not known,
+ * or when the server runs without sign-in (`AUTH_DRIVER=none` answers 404) —
+ * like the web header's account controls.
+ */
+function AccountCard({ onSignIn }: { onSignIn: () => void }) {
+  const { tokens } = useTheme();
+  const { t } = useLocale();
+  const me = useMe();
+  const signOut = useSignOut();
+  if (me.data === undefined) return null;
+
+  return (
+    <Card style={{ gap: tokens.spacing.sm }}>
+      <AppText variant="heading">{t('settings.account')}</AppText>
+      {me.data ? (
+        <>
+          <AppText testID={TESTID.settings.account.user}>
+            {t('auth.signedInAs', { name: me.data.displayName })}
+          </AppText>
+          <Button
+            testID={TESTID.settings.account.signOut}
+            label={t('auth.signOut')}
+            variant="secondary"
+            loading={signOut.isPending}
+            onPress={() => signOut.mutate()}
+          />
+        </>
+      ) : (
+        <>
+          <AppText muted>{t('auth.signedOut')}</AppText>
+          <Button
+            testID={TESTID.settings.account.signIn}
+            label={t('auth.signIn')}
+            onPress={onSignIn}
+          />
+        </>
+      )}
+    </Card>
+  );
+}
 
 /** Radio-style option row shared by the three preference groups. */
 function OptionRow<T extends string>({
@@ -102,6 +146,9 @@ export function SettingsScreen() {
     <Screen testID={TESTID.settings.screen} padded={false} topInset={false}>
       <ScrollView contentContainerStyle={{ padding: tokens.spacing.md, gap: tokens.spacing.md }}>
         <AppText variant="title">{t('settings.title')}</AppText>
+
+        {/* Signing in needs the member server: offline builds have no account. */}
+        {env.online ? <AccountCard onSignIn={() => navigation.navigate('SignIn')} /> : null}
 
         <Card style={{ gap: tokens.spacing.sm }}>
           <AppText variant="heading">{t('settings.language')}</AppText>

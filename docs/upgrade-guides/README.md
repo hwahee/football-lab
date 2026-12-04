@@ -28,3 +28,4 @@
 | [2026-11 스킨 이름 변경](2026-11-skin-rename.md)                                      | #28 스킨 `a`/`b` → `standard`/`contrast`, contrast를 standard 모양으로                  |
 | [2026-11 앱 스킨 이름 변경](2026-11-mobile-skin-rename.md)                            | boilerplate-mobile: 앱 스킨 `a`/`b` → `standard`/`contrast`, 설정 testID, contrast 치수 |
 | [2026-11 파일 업로드 · 저장소 · CDN](2026-11-file-storage.md)                         | #30 파일 업로드 API, 저장소 드라이버(local/s3/gdrive), `files` 테이블, CDN 주소         |
+| [2026-12 다운스트림이 README를 소유](2026-12-downstream-readme.md)                    | #34 업스트림 merge 때 `README.md`는 다운스트림 쪽 유지(`merge=ours`)                    |
