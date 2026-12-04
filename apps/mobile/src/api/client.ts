@@ -7,8 +7,10 @@
  *   - client-identification headers (X-App-Version / X-Platform) on EVERY
  *     request — the server's 426 upgrade gate depends on them
  *   - Accept-Language from the active locale
- *   - Authorization header injection (token supplied by a hook — auth
- *     implementation is out of scope, the seam is not)
+ *   - the sign-in session: a cookie the platform's networking keeps for the
+ *     app, exactly as a browser would (`credentials: 'include'`) — the app
+ *     holds no token (src/auth)
+ *   - Authorization header injection (an unused seam: see src/storage/secure-store.ts)
  *   - error mapping: envelope errors → ApiError, transport failures →
  *     NetworkError, HTTP 426 → onUpgradeRequired callback (the app then
  *     flips to the forced-update gate)
@@ -103,6 +105,7 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
       try {
         response = await fetchFn(url, {
           method: options.method ?? 'GET',
+          credentials: 'include',
           headers,
           ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
         });

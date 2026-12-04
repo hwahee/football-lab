@@ -14,6 +14,7 @@
  */
 import { CURSOR_PAGINATION, type CursorPage } from '@shared/api/cursor-pagination';
 import { appConfigResponseValidator, type AppConfigResponse } from '@shared/domain/app-config';
+import { appearanceParams, type Appearance } from '@shared/domain/appearance';
 import type { RegisterPushTokenInput } from '@shared/domain/push-token';
 import type {
   CreateTodoInput,
@@ -23,8 +24,9 @@ import type {
 } from '@shared/domain/todo';
 import { versionPolicyValidator, type VersionPolicy } from '@shared/domain/version-policy';
 import type { Platform } from '@shared/domain/platform';
+import type { User } from '@shared/domain/user';
 
-import type { ApiClient } from './client';
+import { ApiError, type ApiClient } from './client';
 
 export interface AppConfigFetchResult {
   /** `null` when the server answered 304 Not Modified (nothing changed). */
@@ -96,6 +98,34 @@ export interface Endpoints {
    * POST /api/push-tokens/unregister {token} → 204 (idempotent)
    */
   unregisterPushToken(token: string): Promise<void>;
+
+  /*
+   * Sign-in. These exist only when the server runs with AUTH_DRIVER=oidc;
+   * otherwise each answers 404 NOT_FOUND (there is no sign-in to do).
+   * The session is a cookie the platform keeps for the app, like a browser.
+   */
+
+  /**
+   * Who is signed in. GET /api/auth/me → User, or `null` when signed out (401).
+   * Errors: 404 NOT_FOUND when the server has no sign-in.
+   */
+  getMe(): Promise<User | null>;
+
+  /**
+   * Starts signing in. POST /api/auth/app/sign-in?redirect&theme&design&ui_locales
+   * → { url } to open in the phone's browser (the member server's pages);
+   * it comes back to `redirect` with `?code=` (or `?error=`).
+   */
+  startSignIn(redirect: string, appearance: Appearance): Promise<string>;
+
+  /**
+   * Collects the sign-in `redirect` received. POST /api/auth/app/session {code} → User
+   * Errors: 401 UNAUTHORIZED when it is not this app's, or too old.
+   */
+  finishSignIn(code: string): Promise<User>;
+
+  /** Signs the app out. DELETE /api/auth/app/session → 204 */
+  signOut(): Promise<void>;
 }
 
 export function createEndpoints(client: ApiClient): Endpoints {
@@ -156,6 +186,36 @@ export function createEndpoints(client: ApiClient): Endpoints {
         method: 'POST',
         body: { token },
       });
+    },
+
+    async getMe() {
+      try {
+        const { data } = await client.request<User>('/api/auth/me');
+        return data;
+      } catch (error) {
+        if (error instanceof ApiError && error.code === 'UNAUTHORIZED') return null;
+        throw error;
+      }
+    },
+
+    async startSignIn(redirect, appearance) {
+      const { data } = await client.request<{ url: string }>('/api/auth/app/sign-in', {
+        method: 'POST',
+        query: { redirect, ...appearanceParams(appearance) },
+      });
+      return data.url;
+    },
+
+    async finishSignIn(code) {
+      const { data } = await client.request<User>('/api/auth/app/session', {
+        method: 'POST',
+        body: { code },
+      });
+      return data;
+    },
+
+    async signOut() {
+      await client.request<void>('/api/auth/app/session', { method: 'DELETE' });
     },
   };
 }

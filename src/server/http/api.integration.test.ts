@@ -857,6 +857,104 @@ describe('auth (AUTH_DRIVER=oidc)', () => {
     expect(cookieFrom(named.headers, SESSION)).toBe(`${SESSION}=`);
   });
 
+  describe('the app signs in through the phone browser', () => {
+    const APP_SIGN_IN = 'app-sign-in-test-service';
+    const appLink = 'mobileboilerplate-dev://sign-in';
+
+    /** The app asks to sign in; the phone browser then walks to the member server. */
+    async function startAppSignIn(redirect = appLink, appearance: Record<string, string> = {}) {
+      const query = new URLSearchParams({ redirect, ...appearance });
+      const started = await api<{ url: string }>('POST', `/api/auth/app/sign-in?${query}`, {
+        as: 'guest',
+      });
+      const url = new URL(started.body.url);
+      const login = await api('GET', url.pathname + url.search, { as: 'guest' });
+      const location = new URL(login.headers.get('location') ?? '');
+      return {
+        started,
+        url,
+        appCookie: cookieFrom(started.headers, APP_SIGN_IN) ?? '',
+        browserCookie: cookieFrom(login.headers, SIGN_IN) ?? '',
+        state: location.searchParams.get('state') ?? '',
+      };
+    }
+
+    const collect = (code: string, cookie: string) =>
+      api<User>('POST', '/api/auth/app/session', { body: { code }, headers: { cookie } });
+
+    test('sign-in → back to the app link → the app collects it and is signed in', async () => {
+      const { started, url, appCookie, browserCookie, state } = await startAppSignIn(appLink, {
+        theme: 'dark',
+      });
+      expect(started.status).toBe(200);
+      expect(url.origin + url.pathname).toBe('http://service.test/api/auth/login');
+      expect(url.searchParams.get('theme')).toBe('dark');
+      expect(started.headers.getSetCookie()[0]).toContain('HttpOnly');
+
+      const code = issuer.issueCode({ sub: 'alice', name: 'Alice' });
+      const back = await callback(`code=${code}&state=${state}`, browserCookie);
+      expect(back.status).toBe(302);
+      const link = new URL(back.headers.get('location') ?? '');
+      expect(`${link.protocol}//${link.host}${link.pathname}`).toBe(appLink);
+      // The browser is not signed in: the sign-in belongs to the app.
+      expect(cookieFrom(back.headers, SESSION)).toBeUndefined();
+
+      const collected = await collect(link.searchParams.get('code') ?? '', appCookie);
+      expect(collected.status).toBe(200);
+      expect(collected.body).toEqual({ id: 'alice', displayName: 'Alice' });
+      const session = cookieFrom(collected.headers, SESSION) ?? '';
+      const me = await api<User>('GET', '/api/auth/me', { headers: { cookie: session } });
+      expect(me.body).toEqual({ id: 'alice', displayName: 'Alice' });
+    });
+
+    test('only the app that started the sign-in can collect it', async () => {
+      const mine = await startAppSignIn();
+      const other = await startAppSignIn();
+      const back = await callback(
+        `code=${issuer.issueCode({ sub: 'alice' })}&state=${mine.state}`,
+        mine.browserCookie,
+      );
+      const code = new URL(back.headers.get('location') ?? '').searchParams.get('code') ?? '';
+
+      for (const cookie of ['', other.appCookie]) {
+        const stolen = await collect(code, cookie);
+        expect(stolen.status).toBe(401);
+        expect(cookieFrom(stolen.headers, SESSION)).toBeUndefined();
+      }
+      expect((await collect('forged', mine.appCookie)).status).toBe(401);
+    });
+
+    test('a sign-in that cannot finish goes back to the app with an error', async () => {
+      const { browserCookie, state } = await startAppSignIn();
+      const back = await callback(`error=access_denied&state=${state}`, browserCookie);
+      expect(back.headers.get('location')).toBe(`${appLink}?error=sign_in_failed`);
+    });
+
+    test('only an app link is accepted to come back to', async () => {
+      for (const redirect of ['https://elsewhere.test/', 'javascript:alert(1)', 'not a url']) {
+        const query = new URLSearchParams({ redirect });
+        const answer = await api<{ error: { code: string } }>(
+          'POST',
+          `/api/auth/app/sign-in?${query}`,
+          { as: 'guest' },
+        );
+        expect(answer.status).toBe(400);
+        expect(answer.body.error.code).toBe('VALIDATION_ERROR');
+      }
+    });
+
+    test('a forged app sign-in never reaches the member server', async () => {
+      const login = await api('GET', '/api/auth/login?app=forged', { as: 'guest' });
+      expect(login.headers.get('location')).toBe('/sign-in-failed');
+    });
+
+    test('the app signs itself out', async () => {
+      const out = await api('DELETE', '/api/auth/app/session');
+      expect(out.status).toBe(204);
+      expect(cookieFrom(out.headers, SESSION)).toBe(`${SESSION}=`);
+    });
+  });
+
   test('with AUTH_DRIVER=none the auth routes are not mounted', () => {
     const none = loadServerConfig({ DB_DRIVER: 'memory', AUTH_DRIVER: 'none' });
     const app = buildApp(createContainer(none, { log: silentLogger }), state);

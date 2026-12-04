@@ -70,6 +70,10 @@ export const TESTID = {
     errorRetry: 'todos.error.retry',
     empty: 'todos.empty',
     footerLoading: 'todos.footer.loading',
+    /** Why the last create/toggle/delete failed; tap to dismiss. */
+    writeError: 'todos.write.error',
+    /** Guests read only; tap to sign in. Same string as the web. */
+    guestHint: 'todos.guest-hint',
     /** Shown when a voice search set `?q=` on the route. */
     searchBanner: 'todos.search.banner',
     searchClear: 'todos.search.clear',
@@ -85,6 +89,18 @@ export const TESTID = {
     design: (value: 'standard' | 'contrast' | 'office' | 'kids') => `settings.design.${value}`,
     designSystemLink: 'settings.design-system-link',
     checkUpdate: 'settings.check-update',
+    /** Same strings as the web header's account controls. */
+    account: {
+      user: 'app.account.user',
+      signIn: 'app.account.sign-in',
+      signOut: 'app.account.sign-out',
+    },
+  },
+  signIn: {
+    screen: 'sign-in.screen',
+    submit: 'sign-in.submit',
+    guest: 'sign-in.guest',
+    failed: 'sign-in.failed',
   },
   designSystem: {
     screen: 'design-system.screen',

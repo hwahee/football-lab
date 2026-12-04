@@ -3,7 +3,9 @@
  * boilerplate's Todos / Settings tabs — sits one level down in `Main`, reached
  * from the gear button on the game's scoreboard and left with the header's
  * back button. Todos needs the server, so offline builds (the default, see
- * env.online) leave it out and show Settings alone, without a tab bar. The design-system gallery is registered in DEV builds only.
+ * env.online) leave it out and show Settings alone, without a tab bar. The
+ * sign-in screen is a modal over the tabs; the design-system gallery is
+ * registered in DEV builds only.
  */
 import { Ionicons } from '@expo/vector-icons';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
@@ -15,6 +17,7 @@ import { useLocale } from '../i18n/LocaleProvider';
 import { useTheme } from '../theme/ThemeProvider';
 import { DesignSystemScreen } from '../screens/DesignSystemScreen';
 import { SettingsScreen } from '../screens/SettingsScreen';
+import { SignInScreen } from '../screens/SignInScreen';
 import { TodosScreen } from '../screens/TodosScreen';
 import { TESTID } from '../testing/testids';
 import type { MainTabParamList, RootStackParamList } from './types';
@@ -77,6 +80,13 @@ export function RootNavigator() {
         // The header is the way back to the game.
         options={{ headerShown: true, title: t('game.settings'), headerBackTitle: t('game.title') }}
       />
+      {env.online ? (
+        <Stack.Screen
+          name="SignIn"
+          component={SignInScreen}
+          options={{ presentation: 'modal', headerShown: true, title: t('auth.signIn') }}
+        />
+      ) : null}
       {env.isDev ? (
         <Stack.Screen
           name="DesignSystem"
